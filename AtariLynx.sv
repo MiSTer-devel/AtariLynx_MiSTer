@@ -180,7 +180,7 @@ module emu
 assign ADC_BUS  = 'Z;
 assign VGA_F1 = 0;
 
-assign {UART_RTS, UART_TXD, UART_DTR} = 0;
+assign {UART_RTS, UART_DTR} = 0;
 
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 
@@ -206,7 +206,7 @@ assign AUDIO_MIX = status[8:7];
 
 `include "build_id.v" 
 localparam CONF_STR = {
-	"AtariLynx;SS3E000000:20000;",
+	"AtariLynx;SS3E000000:20000,UART62500;",
 	"FS,LNXLYX;",
     "-;",
 	"C,Cheats;",
@@ -313,6 +313,8 @@ wire [63:0] img_size;
 
 wire [32:0] RTC_time;
 
+wire [7:0] uart_mode;
+
 hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 (
 	.clk_sys(clk_sys),
@@ -327,6 +329,7 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.ioctl_index(filetype),
 	
 	.status(status),
+	.uart_mode(uart_mode),
 	.status_menumask({~gg_active, cart_ready}),
 	.status_in({status[63:39],ss_slot,status[36:0]}),
 	.status_set(statusUpdate),
@@ -439,7 +442,10 @@ wire reset = (RESET | status[0] | buttons[1] | cart_download);
 
 wire comlynx_tx;
 // ComLynx is an open-drain shared bus: USER port bit 0 is the single DATA line.
-wire comlynx_rx = USER_IN[0] & comlynx_tx;
+// With a UART connection chosen in the OSD, the HPS's /dev/ttyS1 is on the bus too.
+wire comlynx_uart = |uart_mode;
+wire comlynx_rx = USER_IN[0] & comlynx_tx & (~comlynx_uart | UART_RXD);
+assign UART_TXD = comlynx_uart & comlynx_tx;
 
 assign USER_OUT = {6'b111111, comlynx_tx};
 
